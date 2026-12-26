@@ -1,0 +1,195 @@
+<!doctype html>
+<html lang="hu">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<meta name="theme-color" content="#090d18">
+<title>Admin • Frakciópályázat</title>
+<style>
+*{box-sizing:border-box}body{margin:0;min-height:100vh;padding:28px 16px;color:#f4f7ff;font-family:Inter,system-ui,-apple-system,"Segoe UI",sans-serif;background:radial-gradient(circle at 10% 0%,#263d70 0,transparent 35%),linear-gradient(135deg,#080c16,#11182a 55%,#0a0e1b)}
+.wrap{width:min(980px,100%);margin:auto}.top{display:flex;justify-content:space-between;align-items:center;gap:16px;margin-bottom:24px}.brand{font-weight:800;letter-spacing:.04em}.muted{color:#aab5ca}.panel,.application{background:linear-gradient(135deg,#ffffff20,#ffffff08);border:1px solid #ffffff26;border-radius:22px;padding:22px;box-shadow:0 20px 60px #0005;backdrop-filter:blur(22px)}
+h1{font-size:clamp(27px,5vw,42px);margin:8px 0}h2{font-size:19px;margin:0 0 8px}.btn{border:1px solid #c8e3ff70;border-radius:13px;padding:12px 16px;color:#101827;font-weight:800;background:linear-gradient(105deg,#d9efff,#a9d4ff 55%,#d4c7ff);cursor:pointer}.btn.secondary{background:#ffffff12;color:#eaf2ff;border-color:#ffffff30}.btn.danger{background:#421d2a;color:#ffdce3;border-color:#9b5268}.btn:disabled{opacity:.5;cursor:wait}.message{margin-top:14px;color:#ffd0d0;line-height:1.5}.hidden{display:none!important}.toolbar{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin:22px 0}.list{display:grid;gap:14px}.application{padding:19px}.meta{display:flex;gap:8px;flex-wrap:wrap;color:#b8c8df;font-size:12px;margin:9px 0 14px}.tag{border:1px solid #ffffff24;background:#ffffff0d;border-radius:99px;padding:5px 9px}.description{white-space:pre-wrap;line-height:1.65;color:#e1e9f6;overflow-wrap:anywhere}.actions{display:flex;gap:9px;flex-wrap:wrap;margin-top:16px}.btn.accept{background:#123d32;color:#c9ffe8;border-color:#3d9b78}.btn.reject{background:#421d2a;color:#ffdce3;border-color:#9b5268}.row{display:flex;justify-content:space-between;gap:12px;align-items:flex-start;flex-wrap:wrap}.name{font-weight:800;font-size:17px;overflow-wrap:anywhere}.empty{color:#aab5ca;text-align:center;padding:32px 12px}.small{font-size:12px;color:#aab5ca}a{color:#9fcfff}
+</style>
+</head>
+<body>
+<main class="wrap">
+  <div class="top"><div class="brand">✦ ROLEPLAY PORTAL <span class="muted">/ ADMIN</span></div><a href="./index.html">Vissza a pályázathoz</a></div>
+  <section class="panel" id="loginPanel">
+    <p class="muted">ZÁRT VEZETŐSÉGI FELÜLET</p>
+    <h1>Pályázatok kezelése</h1>
+    <p class="muted">A folytatáshoz jelentkezz be az engedélyezett Google-fiókkal.</p>
+    <button class="btn" id="loginButton">Belépés Google-fiókkal</button>
+    <div class="message" id="loginMessage" role="status"></div>
+  </section>
+  <section id="adminPanel" class="hidden">
+    <div class="toolbar">
+      <div><h1>Beérkezett pályázatok</h1><div class="small" id="signedInAs"></div></div>
+      <button class="btn secondary" id="logoutButton">Kijelentkezés</button>
+    </div>
+    <div class="list" id="applicationsList"><div class="panel empty">Pályázatok betöltése…</div></div>
+  </section>
+</main>
+<script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
+<script>
+
+const firebaseConfig = {
+  apiKey: "AIzaSyCkUQglFAVt1NkkyLZplyX2q1PlGni95Us",
+  authDomain: "frakciopalyazat-c19e6.firebaseapp.com",
+  projectId: "frakciopalyazat-c19e6",
+  storageBucket: "frakciopalyazat-c19e6.firebasestorage.app",
+  messagingSenderId: "1096617087537",
+  appId: "1:1096617087537:web:436579c12d326c991b7b10",
+  measurementId: "G-QHV6NCFRGT"
+};
+firebase.initializeApp(firebaseConfig);
+const auth = firebase.auth();
+const db = firebase.firestore();
+
+const ADMIN_EMAIL = 'peto.matyas.7@gmail.com';
+const loginPanel = document.getElementById('loginPanel');
+const adminPanel = document.getElementById('adminPanel');
+const loginMessage = document.getElementById('loginMessage');
+const list = document.getElementById('applicationsList');
+
+document.getElementById('loginButton').addEventListener('click', async () => {
+  loginMessage.textContent = '';
+  try {
+    const provider = new firebase.auth.GoogleAuthProvider();
+    await auth.signInWithPopup(provider);
+  } catch (error) {
+    console.error('Admin belépési hiba:', error);
+    loginMessage.textContent = 'A belépés nem sikerült. Próbáld újra, vagy ellenőrizd a Firebase Authentication beállításait.';
+  }
+});
+
+document.getElementById('logoutButton').addEventListener('click', () => auth.signOut());
+
+auth.onAuthStateChanged(async user => {
+  if (!user || user.isAnonymous) {
+    loginPanel.classList.remove('hidden');
+    adminPanel.classList.add('hidden');
+    return;
+  }
+
+  if (user.email !== ADMIN_EMAIL || !user.emailVerified) {
+    await auth.signOut();
+    loginMessage.textContent = 'Ehhez a felülethez nincs jogosultsága ennek a Google-fióknak.';
+    loginPanel.classList.remove('hidden');
+    adminPanel.classList.add('hidden');
+    return;
+  }
+
+  loginPanel.classList.add('hidden');
+  adminPanel.classList.remove('hidden');
+  document.getElementById('signedInAs').textContent = 'Belépve: ' + user.email;
+  await loadApplications();
+});
+
+async function loadApplications() {
+  list.innerHTML = '<div class="panel empty">Pályázatok betöltése…</div>';
+  try {
+    const snapshot = await db.collection('applications').orderBy('createdAt', 'desc').get();
+    list.replaceChildren();
+
+    if (snapshot.empty) {
+      list.innerHTML = '<div class="panel empty">Még nem érkezett pályázat.</div>';
+      return;
+    }
+
+    snapshot.forEach(doc => {
+      const data = doc.data();
+      const card = document.createElement('article');
+      card.className = 'application';
+
+      const top = document.createElement('div');
+      top.className = 'row';
+      const title = document.createElement('div');
+      title.className = 'name';
+      title.textContent = data.faction || 'Névtelen frakció';
+      const deleteButton = document.createElement('button');
+      deleteButton.className = 'btn danger';
+      deleteButton.textContent = 'Törlés';
+      deleteButton.addEventListener('click', async () => {
+        if (!confirm('Biztosan törlöd ezt a pályázatot?')) return;
+        deleteButton.disabled = true;
+        try {
+          await db.collection('applications').doc(doc.id).delete();
+          await loadApplications();
+        } catch (error) {
+          console.error(error);
+          alert('A törlés nem sikerült.');
+          deleteButton.disabled = false;
+        }
+      });
+      top.append(title, deleteButton);
+
+      const meta = document.createElement('div');
+      meta.className = 'meta';
+      const discord = document.createElement('span');
+      discord.className = 'tag';
+      discord.textContent = 'Discord: ' + (data.discord || '—');
+      const email = document.createElement('span');
+      email.className = 'tag';
+      email.textContent = 'E-mail: ' + (data.email || 'Nincs megadva');
+      const category = document.createElement('span');
+      category.className = 'tag';
+      category.textContent = data.category || 'Kategória nélkül';
+      const date = document.createElement('span');
+      date.className = 'tag';
+      const parsedDate = data.createdAt ? new Date(data.createdAt) : null;
+      date.textContent = parsedDate && !Number.isNaN(parsedDate.getTime()) ? parsedDate.toLocaleString('hu-HU') : 'Dátum nélkül';
+      meta.append(discord, email, category, date);
+
+      const description = document.createElement('p');
+      description.className = 'description';
+      description.textContent = data.description || 'Nincs bemutatás.';
+
+      // Manuális e-mail: csak megnyitja a levelezőprogramot, nem küld automatikusan.
+      const actions = document.createElement('div');
+      actions.className = 'actions';
+
+      function makeMailButton(label, kind) {
+        const button = document.createElement('button');
+        button.className = 'btn ' + (kind === 'accept' ? 'accept' : 'reject');
+        button.textContent = label;
+        button.disabled = !data.email;
+        button.addEventListener('click', () => {
+          const accepted = kind === 'accept';
+          const subject = accepted
+            ? 'Frakciópályázat – Elfogadva'
+            : 'Frakciópályázat – Elutasítva';
+          const body = accepted
+            ? `Szia ${data.discord || ''}!\\n\\nÖrömmel értesítünk, hogy a(z) "${data.faction || 'frakció'}" frakcióra benyújtott pályázatodat elfogadtuk.\\n\\nÜdvözlettel: Hungarian Roleplay vezetősége`
+            : `Szia ${data.discord || ''}!\\n\\nKöszönjük, hogy benyújtottad a(z) "${data.faction || 'frakció'}" frakcióra vonatkozó pályázatodat. Ezúttal sajnos nem tudjuk elfogadni.\\n\\nÜdvözlettel: Hungarian Roleplay vezetősége`;
+          const mailto = `mailto:${encodeURIComponent(data.email)}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`;
+          window.location.href = mailto;
+        });
+        return button;
+      }
+
+      actions.append(
+        makeMailButton('✉ Elfogadás – e-mail megírása', 'accept'),
+        makeMailButton('✉ Elutasítás – e-mail megírása', 'reject')
+      );
+
+      const emailHelp = document.createElement('div');
+      emailHelp.className = 'small';
+      emailHelp.style.marginTop = '8px';
+      emailHelp.textContent = data.email
+        ? 'A gomb megnyitja a levelezőprogramot előre kitöltött levéllel. Az elküldésről neked kell gondoskodnod.'
+        : 'Ehhez a pályázathoz nincs e-mail cím megadva.';
+
+      card.append(top, meta, description, actions, emailHelp);
+      list.append(card);
+    });
+  } catch (error) {
+    console.error('Pályázatok betöltési hiba:', error);
+    list.innerHTML = '<div class="panel empty">Nem sikerült betölteni a pályázatokat. Ellenőrizd a Firestore Rules szabályokat és az engedélyezett domaint.</div>';
+  }
+}
+</script>
+</body>
+</html>
